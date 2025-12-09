@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<title>네이버자동검색 (PWA)</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#2563eb">
+<style>
+  body{font-family:system-ui,Segoe UI,Roboto,Apple SD Gothic Neo,sans-serif;padding:16px}
+  h2{margin:0 0 8px}
+  textarea{width:100%;height:160px;font-size:14px;padding:10px;border:1px solid #d1d5db;border-radius:10px}
+  .row{margin:10px 0;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+  .btn{padding:10px 14px;border:0;border-radius:10px;font-size:14px;color:#fff;background:#2563eb;cursor:pointer}
+  .btn.secondary{background:#6b7280}
+  select,input[type="number"]{padding:10px;border-radius:10px;border:1px solid #d1d5db;font-size:14px}
+  label{display:inline-flex;align-items:center;gap:6px}
+  .hint{color:#6b7280;font-size:12px}
+  .section-title{font-weight:700;margin-top:8px}
+  .pwa{background:#eff6ff;border:1px solid #bfdbfe;color:#1e3a8a;padding:8px 10px;border-radius:10px;font-size:12px;margin:6px 0}
+</style>
+</head>
+<body>
+<h2>네이버자동검색</h2>
+<div class="pwa">이 앱은 홈 화면에 설치할 수 있습니다. (삼성 인터넷/크롬에서 열고 “홈 화면에 추가”)</div>
+<div class="hint">• 지역 100 + 관심 100을 <b>섞어서 총 200개</b> 생성 가능 • 새 탭 5초 유지 후 닫고 2초 대기</div>
+
+<!-- 지역 선택 -->
+<div class="section-title">① 지역 선택</div>
+<div class="row">
+  <label>상위 지역
+    <select id="top">
+      <option value="">선택</option>
+      <option>서울특별시</option>
+      <option>부산광역시</option>
+      <option>대구광역시</option>
+      <option>인천광역시</option>
+      <option>광주광역시</option>
+      <option>대전광역시</option>
+      <option>울산광역시</option>
+      <option>세종특별자치시</option>
+      <option>경기도</option>
+      <option>강원특별자치도</option>
+      <option>충청북도</option>
+      <option>충청남도</option>
+      <option>전라북도</option>
+      <option>전라남도</option>
+      <option>경상북도</option>
+      <option>경상남도</option>
+      <option>제주특별자치도</option>
+    </select>
+  </label>
+  <label>하위 지역
+    <select id="sub">
+      <option value="">상위 지역을 먼저 선택하세요</option>
+    </select>
+  </label>
+</div>
+
+<!-- 관심분야 선택 -->
+<div class="section-title">② 관심분야 선택</div>
+<div class="row">
+  <label>관심분야 (최대 10개 선택)
+    <select id="cat" multiple size="6" style="min-width:220px">
+      <option value="computer">컴퓨터 / IT</option>
+      <option value="mobile">스마트폰 / 모바일</option>
+      <option value="car">자동차 / 차량</option>
+      <option value="camera">카메라 / 영상</option>
+      <option value="health">헬스 / 다이어트</option>
+      <option value="finance">금융 / 재테크</option>
+      <option value="game">게임 / e스포츠</option>
+      <option value="pet">반려동물</option>
+      <option value="home">가전 / 생활용품</option>
+      <option value="travel">여행 / 관광</option>
+    </select>
+  </label>
+</div>
+
+<div class="row">
+  <button class="btn" id="genRegion100">지역 100개</button>
+  <button class="btn" id="genInterest100">관심 100개</button>
+  <button class="btn" id="genMix200">지역+관심 200개(섞기)</button>
+</div>
+
+<!-- 키워드 박스 -->
+<div class="section-title">③ 생성된 검색어</div>
+<textarea id="keywords" placeholder="여기에 생성된 검색어가 표시됩니다. 필요하면 수정해도 됩니다."></textarea>
+
+<!-- 실행 옵션 -->
+<div class="section-title">④ 실행 옵션</div>
+<div class="row">
+  <label>유지(초) <input type="number" id="hold" value="5" min="2" max="60"></label>
+  <label><input type="checkbox" id="repeat"> 반복 실행</label>
+  <label><input type="checkbox" id="randomOrder"> 순서 랜덤</label>
+  <span class="hint">대기시간은 <b>2초 고정</b>입니다.</span>
+</div>
+
+<div class="row">
+  <button id="startBtn" class="btn">시작</button>
+  <button id="stopBtn" class="btn secondary">정지</button>
+</div>
+
+<script>
+// PWA register
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./service-worker.js').catch(()=>{});
+  });
+}
+
+// ---------------- 지역 데이터 ----------------
+const DATA = {
+  "서울특별시": ["종로구","중구","용산구","성동구","광진구","동대문구","중랑구","성북구","강북구","도봉구","노원구","은평구","서대문구","마포구","양천구","강서구","구로구","금천구","영등포구","동작구","관악구","서초구","강남구","송파구","강동구"],
+  "부산광역시": ["중구","서구","동구","영도구","부산진구","동래구","남구","북구","해운대구","사하구","금정구","강서구","연제구","수영구","사상구"],
+  "대구광역시": ["중구","동구","서구","남구","북구","수성구","달서구","달성군"],
+  "인천광역시": ["중구","동구","미추홀구","연수구","남동구","부평구","계양구","서구","강화군","옹진군"],
+  "광주광역시": ["동구","서구","남구","북구","광산구"],
+  "대전광역시": ["동구","중구","서구","유성구","대덕구"],
+  "울산광역시": ["중구","남구","동구","북구","울주군"],
+  "세종특별자치시": ["세종시"],
+  "경기도": ["수원시","고양시","용인시","성남시","부천시","안산시","남양주시","화성시","안양시","평택시","의정부시","파주시","시흥시","김포시","광주시(경기)","광명시","군포시","하남시","오산시","이천시","안성시","의왕시","양주시","구리시","포천시","동두천시","과천시","여주시"],
+  "강원특별자치도": ["춘천시","원주시","강릉시","동해시","태백시","속초시","삼척시"],
+  "충청북도": ["청주시","충주시","제천시"],
+  "충청남도": ["천안시","공주시","보령시","아산시","서산시","논산시","계룡시","당진시"],
+  "전라북도": ["전주시","군산시","익산시","정읍시","남원시","김제시"],
+  "전라남도": ["목포시","여수시","순천시","나주시","광양시"],
+  "경상북도": ["포항시","경주시","김천시","안동시","구미시","영주시","영천시","상주시","문경시","경산시"],
+  "경상남도": ["창원시","진주시","통영시","사천시","김해시","밀양시","거제시","양산시"],
+  "제주특별자치도": ["제주시","서귀포시"]
+};
+
+// ---------------- 지역 기반 100개 생성 ----------------
+const baseTopics = [
+  "날씨","미세먼지","맛집","카페","디저트","브런치","베이커리","라멘","회맛집","고기맛집",
+  "한식맛집","중식맛집","양식맛집","분식맛집","술집","와인바","루프탑","뷰맛집","핫플","야경",
+  "데이트코스","가볼만한곳","주말여행","드라이브코스","산책코스","공원","사진스팟","인스타핫플","전시회","공연",
+  "축제","벚꽃명소","단풍명소","밤산책","캠핑","글램핑","차박","해수욕장","등산코스","둘레길",
+  "시장","쇼핑몰","백화점","아울렛","중고거래","서점","영화관","놀이공원","키즈카페","동물카페"
+];
+function makeRegion100(region){
+  const arr=[]; let i=0;
+  while(arr.length<100){ const t=baseTopics[i%baseTopics.length]; arr.push(`${region} ${t}`); i++; }
+  return arr;
+}
+
+// ---------------- 관심분야 100개 생성 ----------------
+const MAP = {
+  computer: ["CPU","그래픽카드","RAM","SSD","HDD","메인보드","파워서플라이","케이스","쿨러","모니터","키보드","마우스","노트북","게이밍노트북","사무용PC","인터넷속도","윈도우10","윈도우11","USB","백업","NAS","데이터복구","프린터","그래픽벤치","컴퓨터가격","중고컴퓨터","CPU온도","전력소모","오버클럭"],
+  mobile: ["스마트폰","아이폰","갤럭시","배터리수명","화면수리","충전기","케이블","보조배터리","카메라성능","라이트닝","USB-C","통화품질","AP프로세서","램용량","내장메모리","폰케이스","액정보호필름","백업","복원","사진저장","핫스팟","속도측정"],
+  car: ["자동차가격","중고차","엔진오일","타이어","네비게이션","하이패스","블랙박스","전기차","충전소","충전요금","브레이크","서스펜션","세차","광택","보험료","연비","차종비교","신차출시","차량리뷰","배터리관리","차량부품","점검"],
+  camera: ["카메라","미러리스","DSLR","렌즈추천","조리개","셔터속도","ISO","사진편집","영상편집","조명","삼각대","짐벌","촬영팁","사진구도","4K녹화","줌렌즈","광각렌즈","인물사진","풍경사진","브이로그","마이크"],
+  health: ["헬스장","다이어트","PT","식단관리","단백질","보충제","운동루틴","유산소","웨이트","스쿼트","데드리프트","벤치프레스","스트레칭","유연성","체지방","몸무게감량","근육량","체력측정","홈트","러닝"],
+  finance: ["주식","코인","ETF","적금","예금","청약","전세대출","금리","부동산","경매","재테크","연금","IRP","보험","환율","달러","소비관리","신용점수","카드포인트","종잣돈"],
+  game: ["게임순위","컴퓨터게임","모바일게임","e스포츠","LOL","배그","오버워치","피파온라인","디아블로","GTA","닌텐도","플스5","VR게임","키보드추천","마우스추천","게임그래픽","프레임","버그해결","모드설치"],
+  pet: ["강아지","고양이","사료추천","간식추천","배변패드","미용","동물병원","예방접종","산책용품","장난감","고양이모래","중성화","분양","입양","반려동물보험","건강검진","노령견","노묘"],
+  home: ["냉장고","에어컨","TV","세탁기","건조기","청소기","공기청정기","전자레인지","밥솥","정수기","안마의자","가습기","전기포트","다리미","커피머신","로봇청소기","주방용품","생활용품"],
+  travel: ["여행지추천","국내여행","해외여행","비행기표","호텔예약","펜션추천","캠핑","렌터카","맛집투어","관광코스","유명여행지","여행준비물","여권신청","환전","비자","휴양지","바닷가","산책로","여행사진"]
+};
+function makeInterest100(selectedCats){
+  const cats = selectedCats.slice(0,10);
+  const pools = cats.map(c=>MAP[c]).filter(Boolean);
+  if(!pools.length) return [];
+  const res=[]; let i=0;
+  while(res.length<100){
+    const pool = pools[i % pools.length];
+    const w = pool[i % pool.length];
+    const suffix = [" 정보"," 가격"," 추천"," 후기"][i % 4];
+    res.push(w + suffix);
+    i++;
+  }
+  return res;
+}
+
+// 섞기: 지역100과 관심100을 교차 + 약한 셔플
+function mix200(arrA, arrB){
+  const out=[];
+  const A=[...arrA], B=[...arrB];
+  function shuffle(a){ for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } }
+  shuffle(A); shuffle(B);
+  for(let i=0;i<100;i++){ out.push(A[i]); out.push(B[i]); }
+  for(let i=0;i<40;i++){ const x=Math.floor(Math.random()*out.length), y=Math.floor(Math.random()*out.length); [out[x],out[y]]=[out[y],out[x]]; }
+  return out;
+}
+
+// UI 요소
+const topSel=document.getElementById('top');
+const subSel=document.getElementById('sub');
+const keywords=document.getElementById('keywords');
+const catSel=document.getElementById('cat');
+
+topSel.addEventListener('change', ()=>{
+  const t=topSel.value; subSel.innerHTML='';
+  if(!t || !DATA[t]){ const op=document.createElement('option'); op.textContent='상위 지역을 먼저 선택하세요'; subSel.appendChild(op); return; }
+  DATA[t].forEach(name=>{ const op=document.createElement('option'); op.textContent=name; subSel.appendChild(op); });
+});
+
+document.getElementById('genRegion100').addEventListener('click', ()=>{
+  const t=topSel.value; if(!t){ alert('상위 지역을 선택하세요.'); return; }
+  const sub=subSel.value||t; const region=sub;
+  const arr = makeRegion100(region);
+  keywords.value = arr.join('\n');
+});
+
+document.getElementById('genInterest100').addEventListener('click', ()=>{
+  const chosen = Array.from(catSel.selectedOptions).map(o=>o.value);
+  if(!chosen.length){ alert('관심분야를 하나 이상 선택하세요.'); return; }
+  const arr = makeInterest100(chosen);
+  keywords.value = arr.join('\n');
+});
+
+document.getElementById('genMix200').addEventListener('click', ()=>{
+  const t=topSel.value; if(!t){ alert('상위 지역을 선택하세요.'); return; }
+  const sub=subSel.value||t; const region=sub;
+  const chosen = Array.from(catSel.selectedOptions).map(o=>o.value);
+  if(!chosen.length){ alert('관심분야를 하나 이상 선택하세요.'); return; }
+  const region100 = makeRegion100(region);
+  const interest100 = makeInterest100(chosen);
+  if(region100.length!==100 || interest100.length!==100){ alert('리스트 생성 중 오류'); return; }
+  const mixed = mix200(region100, interest100);
+  keywords.value = mixed.join('\n');
+});
+
+// ---------------- 검색 실행 (NO LOG) ----------------
+let list=[], idx=0, holdTimer=null, gapTimer=null, win=null, running=false;
+const FIXED_GAP=2000;
+function shuffle(a){ for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } }
+
+function start(){
+  stop();
+  list = keywords.value.trim().split(/\r?\n/).filter(Boolean);
+  if(!list.length){ alert('검색어 없음'); return; }
+  if(document.getElementById('randomOrder').checked) shuffle(list);
+  idx=0; running=true; openNext();
+}
+
+function stop(){
+  running=false;
+  clearTimeout(holdTimer); clearTimeout(gapTimer);
+  try{ if(win && !win.closed) win.close(); }catch(e){}
+}
+
+function openNext(){
+  if(!running) return;
+  if(idx>=list.length){
+    if(document.getElementById('repeat').checked){ idx=0; if(document.getElementById('randomOrder').checked) shuffle(list); }
+    else { running=false; return; }
+  }
+  const q=list[idx];
+  const holdSec = Math.max(2, Math.min(60, Number(document.getElementById('hold').value)||5));
+  const url='https://m.search.naver.com/search.naver?query='+encodeURIComponent(q);
+  win=window.open(url,'_blank');
+  holdTimer=setTimeout(()=>{
+    try{ if(win && !win.closed) win.close(); }catch(e){}
+    gapTimer=setTimeout(()=>{ idx++; openNext(); }, FIXED_GAP);
+  }, holdSec*1000);
+}
+
+document.getElementById('startBtn').addEventListener('click', start);
+document.getElementById('stopBtn').addEventListener('click', stop);
+</script>
+</body>
+</html>
